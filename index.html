@@ -26,7 +26,7 @@
     padding: 14px;
   }
   .container {
-    max-width: 760px;
+    max-width: 780px;
     margin: 0 auto;
   }
   .topbar {
@@ -136,6 +136,11 @@
     color: #fff;
   }
   button.primary:hover { background: var(--accent-hover); }
+  button.info-btn {
+    background: rgba(2, 132, 199, 0.22);
+    border-color: #38bdf8;
+    color: #bae6fd;
+  }
   button.warn {
     background: rgba(217, 119, 6, 0.22);
     border-color: var(--warn);
@@ -177,7 +182,7 @@
     background: var(--card-2);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 6px 8px;
+    padding: 7px 9px;
     font-size: 0.86rem;
   }
   .player-item.active {
@@ -187,6 +192,10 @@
   .player-item.fetcher-active {
     border-color: #38bdf8;
     box-shadow: inset 0 0 0 1px #38bdf8;
+  }
+  .player-item.is-done {
+    opacity: 0.72;
+    background: rgba(22, 163, 74, 0.08);
   }
   .player-item input {
     width: 100%;
@@ -208,6 +217,11 @@
   .badge.fetcher {
     background: rgba(56, 189, 248, 0.18);
     color: #7dd3fc;
+  }
+  .count-pill {
+    font-size: 0.75rem;
+    color: var(--muted);
+    white-space: nowrap;
   }
   .room-row {
     display: flex;
@@ -249,13 +263,13 @@
       </div>
       <div class="turn-box">
         <div class="turn-label">Current Ball Turn (1–10)</div>
-        <div id="currentTurnText" class="turn-player">#1 Player 1</div>
-        <div id="nextTurnText" class="meta">Next: #2 Player 2</div>
+        <div id="currentTurnText" class="turn-player">#1 rizwan</div>
+        <div id="nextTurnText" class="meta">Next: #2 waseem</div>
       </div>
       <div class="turn-box">
-        <div class="turn-label">Ball Carrier / Fetcher</div>
-        <div id="currentFetcherText" class="turn-player fetcher">#1 Fetcher 1</div>
-        <div id="nextFetcherText" class="meta">Next: #2 Fetcher 2</div>
+        <div class="turn-label">Ball Carrier (1 Ball Each)</div>
+        <div id="currentFetcherText" class="turn-player fetcher">#1 rizwan</div>
+        <div id="fetcherProgressText" class="meta">Done: 0/10</div>
       </div>
     </div>
     <div id="recentBalls" class="balls-row"></div>
@@ -274,7 +288,7 @@
       <button class="warn" onclick="addExtra('NB')">No Ball (+1)</button>
       <button class="danger" onclick="addWicket()">Wicket (Out)</button>
       <button onclick="rotateTurnManual()">Next Turn</button>
-      <button onclick="rotateFetcherManual()">Next Ball Fetcher</button>
+      <button class="info-btn" onclick="markCurrentFetcherDone()">Ball Brought (Done)</button>
       <button onclick="undoLast()">Undo Last</button>
       <button class="danger" onclick="resetMatch()" style="grid-column: span 4;">Reset Match</button>
     </div>
@@ -289,10 +303,11 @@
 
   <div class="card">
     <div class="section-head">
-      <div class="section-title">Ball Fetchers / Ball Carriers List</div>
+      <div class="section-title">Ball Fetchers (1 Ball Each -> Done)</div>
       <div>
-        <button class="small-btn" onclick="rotateFetcherManual()">Next Fetcher</button>
+        <button class="small-btn info-btn" onclick="markCurrentFetcherDone()">Mark Current Done</button>
         <button class="small-btn" onclick="addFetcher()">+ Add Fetcher</button>
+        <button class="small-btn" onclick="resetFetchersDone()">Reset Done</button>
       </div>
     </div>
     <div id="fetchersList" class="players-grid"></div>
@@ -329,13 +344,17 @@
   const db = getDatabase(app);
 
   const DEFAULT_PLAYERS = [
-    "Player 1", "Player 2", "Player 3", "Player 4", "Player 5",
-    "Player 6", "Player 7", "Player 8", "Player 9", "Player 10"
+    "rizwan", "waseem", "fakhar", "asjid", "ayaz",
+    "junaid", "ali", "harish", "khurram", "danyal"
   ];
 
-  const DEFAULT_FETCHERS = [
-    "Fetcher 1", "Fetcher 2", "Fetcher 3", "Fetcher 4"
-  ];
+  function makeDefaultFetchers(names = DEFAULT_PLAYERS) {
+    return names.map((name, i) => ({
+      name: name || `Fetcher ${i + 1}`,
+      done: false,
+      ballsBrought: 0
+    }));
+  }
 
   function createFreshState() {
     return {
@@ -346,7 +365,7 @@
       turnIndex: 0,
       fetcherIndex: 0,
       players: [...DEFAULT_PLAYERS],
-      fetchers: [...DEFAULT_FETCHERS],
+      fetchers: makeDefaultFetchers(DEFAULT_PLAYERS),
       history: [],
       updatedAt: Date.now()
     };
@@ -363,14 +382,29 @@
     return `cricket_local_state_${room}`;
   }
 
+  function normalizeFetchers(rawFetchers) {
+    if (!Array.isArray(rawFetchers) || rawFetchers.length === 0) {
+      return makeDefaultFetchers(DEFAULT_PLAYERS);
+    }
+    return rawFetchers.map((item, idx) => {
+      const fallback = DEFAULT_PLAYERS[idx] || `Fetcher ${idx + 1}`;
+      if (typeof item === "string") {
+        return { name: item || fallback, done: false, ballsBrought: 0 };
+      }
+      return {
+        name: (item?.name || fallback).trim() || fallback,
+        done: Boolean(item?.done),
+        ballsBrought: Number(item?.ballsBrought) || 0
+      };
+    });
+  }
+
   function normalizeState(rawObj) {
     const fresh = createFreshState();
     const players = Array.isArray(rawObj?.players) && rawObj.players.length === 10
       ? rawObj.players
       : [...DEFAULT_PLAYERS];
-    const fetchers = Array.isArray(rawObj?.fetchers) && rawObj.fetchers.length > 0
-      ? rawObj.fetchers
-      : [...DEFAULT_FETCHERS];
+    const fetchers = normalizeFetchers(rawObj?.fetchers);
 
     return {
       ...fresh,
@@ -414,7 +448,7 @@
     try {
       await set(dbRef, state);
       setStatus(`Live Synced (${currentRoom})`, true);
-    } catch (err) {
+    } catch {
       setStatus("Offline / Retrying sync...", false);
     }
   }
@@ -439,6 +473,15 @@
     });
   }
 
+  function nextUndoneFetcherIndex(fetchers, fromIdx) {
+    const len = fetchers.length;
+    for (let step = 1; step <= len; step++) {
+      const candidate = (fromIdx + step) % len;
+      if (!fetchers[candidate].done) return candidate;
+    }
+    return (fromIdx + 1) % len;
+  }
+
   window.addRun = function(r) {
     const prev = JSON.parse(JSON.stringify(state));
     delete prev.history;
@@ -447,7 +490,6 @@
       runs: state.runs + r,
       legalBalls: state.legalBalls + 1,
       turnIndex: (state.turnIndex + 1) % 10,
-      fetcherIndex: (state.fetcherIndex + 1) % state.fetchers.length,
       history: [...state.history, { label: `${r}`, prev }]
     };
     commitState(next);
@@ -473,7 +515,6 @@
       wickets: Math.min(10, state.wickets + 1),
       legalBalls: state.legalBalls + 1,
       turnIndex: (state.turnIndex + 1) % 10,
-      fetcherIndex: (state.fetcherIndex + 1) % state.fetchers.length,
       history: [...state.history, { label: "W", prev }]
     };
     commitState(next);
@@ -490,22 +531,65 @@
     commitState(next);
   };
 
-  window.rotateFetcherManual = function() {
+  window.markCurrentFetcherDone = function() {
     const prev = JSON.parse(JSON.stringify(state));
     delete prev.history;
-    const next = {
+    const fIdx = state.fetcherIndex % state.fetchers.length;
+    const updatedFetchers = state.fetchers.map((f, idx) =>
+      idx === fIdx
+        ? { ...f, done: true, ballsBrought: (Number(f.ballsBrought) || 0) + 1 }
+        : f
+    );
+    const nextIdx = nextUndoneFetcherIndex(updatedFetchers, fIdx);
+    commitState({
       ...state,
-      fetcherIndex: (state.fetcherIndex + 1) % state.fetchers.length,
-      history: [...state.history, { label: "BALL", prev }]
-    };
-    commitState(next);
+      fetchers: updatedFetchers,
+      fetcherIndex: nextIdx,
+      history: [...state.history, { label: "DONE", prev }]
+    });
+  };
+
+  window.toggleFetcherDone = function(idx) {
+    const updatedFetchers = state.fetchers.map((f, i) => {
+      if (i !== idx) return f;
+      const nowDone = !f.done;
+      return {
+        ...f,
+        done: nowDone,
+        ballsBrought: nowDone ? Math.max(1, Number(f.ballsBrought) || 0) : 0
+      };
+    });
+    const nextIdx = !updatedFetchers[idx].done
+      ? idx
+      : nextUndoneFetcherIndex(updatedFetchers, idx);
+    commitState({
+      ...state,
+      fetchers: updatedFetchers,
+      fetcherIndex: nextIdx
+    });
+  };
+
+  window.resetFetchersDone = function() {
+    const resetList = state.fetchers.map((f) => ({
+      ...f,
+      done: false,
+      ballsBrought: 0
+    }));
+    commitState({
+      ...state,
+      fetchers: resetList,
+      fetcherIndex: 0
+    });
   };
 
   window.addFetcher = function() {
     const nextNum = state.fetchers.length + 1;
     commitState({
       ...state,
-      fetchers: [...state.fetchers, `Fetcher ${nextNum}`]
+      fetchers: [
+        ...state.fetchers,
+        { name: `Fetcher ${nextNum}`, done: false, ballsBrought: 0 }
+      ]
     });
   };
 
@@ -522,7 +606,7 @@
   window.resetMatch = function() {
     const fresh = createFreshState();
     fresh.players = [...state.players];
-    fresh.fetchers = [...state.fetchers];
+    fresh.fetchers = state.fetchers.map((f) => ({ ...f, done: false, ballsBrought: 0 }));
     commitState(fresh);
   };
 
@@ -536,8 +620,9 @@
   };
 
   window.updateFetcherName = function(idx, val) {
-    const updatedFetchers = [...state.fetchers];
-    updatedFetchers[idx] = val.trim() || `Fetcher ${idx + 1}`;
+    const updatedFetchers = state.fetchers.map((f, i) =>
+      i === idx ? { ...f, name: val.trim() || `Fetcher ${idx + 1}` } : f
+    );
     commitState({
       ...state,
       fetchers: updatedFetchers
@@ -568,9 +653,9 @@
 
     const fLen = state.fetchers.length || 1;
     const fIdx = ((state.fetcherIndex % fLen) + fLen) % fLen;
-    const nextFIdx = (fIdx + 1) % fLen;
-    document.getElementById("currentFetcherText").textContent = `#${fIdx + 1} ${state.fetchers[fIdx]}`;
-    document.getElementById("nextFetcherText").textContent = `Next: #${nextFIdx + 1} ${state.fetchers[nextFIdx]}`;
+    const doneCount = state.fetchers.filter((f) => f.done).length;
+    document.getElementById("currentFetcherText").textContent = `#${fIdx + 1} ${state.fetchers[fIdx].name}`;
+    document.getElementById("fetcherProgressText").textContent = `Done: ${doneCount}/${fLen}`;
 
     const ballsEl = document.getElementById("recentBalls");
     ballsEl.innerHTML = "";
@@ -615,9 +700,12 @@
 
     const fetchersEl = document.getElementById("fetchersList");
     fetchersEl.innerHTML = "";
-    state.fetchers.forEach((name, i) => {
+    state.fetchers.forEach((fetcher, i) => {
       const box = document.createElement("div");
-      box.className = "player-item" + (i === fIdx ? " fetcher-active" : "");
+      box.className =
+        "player-item" +
+        (i === fIdx && !fetcher.done ? " fetcher-active" : "") +
+        (fetcher.done ? " is-done" : "");
 
       const numSpan = document.createElement("span");
       numSpan.textContent = `${i + 1}.`;
@@ -625,18 +713,31 @@
 
       const input = document.createElement("input");
       input.type = "text";
-      input.value = name;
+      input.value = fetcher.name;
       input.onchange = (e) => updateFetcherName(i, e.target.value);
+
+      const countSpan = document.createElement("span");
+      countSpan.className = "count-pill";
+      countSpan.textContent = `Balls: ${fetcher.ballsBrought || 0}`;
+
+      const doneBtn = document.createElement("button");
+      doneBtn.type = "button";
+      doneBtn.className = "small-btn " + (fetcher.done ? "primary" : "info-btn");
+      doneBtn.textContent = fetcher.done ? "Done ✓" : "Done";
+      doneBtn.onclick = () => toggleFetcherDone(i);
 
       box.appendChild(numSpan);
       box.appendChild(input);
+      box.appendChild(countSpan);
+      box.appendChild(doneBtn);
 
-      if (i === fIdx) {
+      if (i === fIdx && !fetcher.done) {
         const badge = document.createElement("span");
         badge.className = "badge fetcher";
-        badge.textContent = "FETCHING";
+        badge.textContent = "NOW";
         box.appendChild(badge);
       }
+
       fetchersEl.appendChild(box);
     });
   }
