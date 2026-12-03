@@ -1,1683 +1,536 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ball Bari & Live Cricket Scoring</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-          colors: {
-            pitch: {
-              50: '#f2fcf5',
-              100: '#e1f7e8',
-              500: '#16a34a',
-              600: '#15803d',
-              700: '#166534',
-              800: '#14532d',
-              900: '#052e16',
-            }
-          }
-        }
-      }
-    };
-  </script>
-  <style>
-    /* Custom subtle refinements for tactile tap targets and smooth scrollbars */
-    body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .tap-card {
-      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
-    }
-    .tap-card:active {
-      transform: scale(0.98);
-    }
-    .score-btn {
-      transition: transform 0.09s ease, box-shadow 0.12s ease;
-    }
-    .score-btn:active {
-      transform: scale(0.94);
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cricket Scoring & 10-Player Ball Rotation (Live)</title>
+<style>
+  :root {
+    --bg: #0b1218;
+    --card: #131e28;
+    --card-2: #192836;
+    --text: #f3f7fa;
+    --muted: #9fb0c0;
+    --accent: #16a34a;
+    --accent-hover: #15803d;
+    --danger: #dc2626;
+    --warn: #d97706;
+    --border: #263849;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 14px;
+  }
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  h1 {
+    font-size: 1.25rem;
+    margin: 0;
+  }
+  .status-pill {
+    font-size: 0.82rem;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--card-2);
+    border: 1px solid var(--border);
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .scoreboard {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 12px;
+    align-items: center;
+  }
+  .score-big {
+    font-size: 2.2rem;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .meta {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin-top: 4px;
+  }
+  .turn-box {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .turn-label {
+    font-size: 0.78rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .turn-player {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #4ade80;
+    margin-top: 2px;
+  }
+  .balls-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    min-height: 28px;
+  }
+  .ball-chip {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .ball-chip.wk {
+    background: rgba(220, 38, 38, 0.22);
+    border-color: #ef4444;
+    color: #fca5a5;
+  }
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+  }
+  button {
+    border: 1px solid var(--border);
+    background: var(--card-2);
+    color: var(--text);
+    padding: 11px 8px;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:hover { filter: brightness(1.08); }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover { background: var(--accent-hover); }
+  button.warn {
+    background: rgba(217, 119, 6, 0.22);
+    border-color: var(--warn);
+    color: #fcd34d;
+  }
+  button.danger {
+    background: rgba(220, 38, 38, 0.2);
+    border-color: var(--danger);
+    color: #fca5a5;
+  }
+  .section-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin: 0 0 8px 0;
+  }
+  .players-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .player-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 8px;
+    font-size: 0.86rem;
+  }
+  .player-item.active {
+    border-color: #4ade80;
+    box-shadow: inset 0 0 0 1px #4ade80;
+  }
+  .player-item input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 0.88rem;
+    font-weight: 600;
+    outline: none;
+  }
+  .badge {
+    font-size: 0.72rem;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgba(74, 222, 128, 0.16);
+    color: #86efac;
+    white-space: nowrap;
+  }
+  .actions-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .room-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .room-row input {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 9px;
+    font-size: 0.9rem;
+    flex: 1;
+    min-width: 150px;
+  }
+  @media (max-width: 540px) {
+    .scoreboard { grid-template-columns: 1fr; }
+    .btn-grid { grid-template-columns: repeat(3, 1fr); }
+    .players-grid { grid-template-columns: 1fr; }
+  }
+</style>
 </head>
-<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
-  <!-- Top App Bar -->
-  <header class="bg-pitch-900 text-white shadow-md sticky top-0 z-30">
-    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5">
-        <!-- Inline SVG Cricket Ball Icon -->
-        <div class="w-10 h-10 rounded-full bg-red-600 border-2 border-red-300 shadow flex items-center justify-center shrink-0" aria-hidden="true">
-          <svg class="w-6 h-6 text-amber-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="9" class="stroke-white/40" />
-            <path d="M5.5 6.5c4 3.5 9 7.5 13 11" stroke-dasharray="2 2" />
-            <path d="M7.5 4.8c4 3.5 9 7.5 13 11" stroke-dasharray="2 2" opacity="0.65" />
-          </svg>
-        </div>
-        <div>
-          <h1 class="text-base sm:text-xl font-extrabold tracking-tight leading-tight">
-            Ball Bari &amp; Live Scoring
-          </h1>
-          <p class="text-[11px] sm:text-xs text-pitch-100/80">
-            100% Offline • Auto-Saved • One-Tap Controls
-          </p>
-        </div>
-      </div>
+<body>
+<div class="container">
+  <div class="topbar">
+    <h1>Cricket Scoring & 10-Player Rotation</h1>
+    <div id="syncStatus" class="status-pill">Connecting live sync...</div>
+  </div>
 
-      <!-- Offline Status Badge + Backup/Restore Trigger -->
-      <div class="flex items-center gap-2">
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-pitch-800 text-emerald-300 border border-pitch-700">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          Offline Ready
-        </span>
-        <button
-          id="btnOpenBackup"
-          type="button"
-          class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition cursor-pointer"
-        >
-          Backup / CSV
-        </button>
+  <div class="card">
+    <div class="scoreboard">
+      <div>
+        <div id="scoreText" class="score-big">0/0</div>
+        <div id="oversText" class="meta">Overs: 0.0 (0 legal balls) • Extras: 0</div>
+      </div>
+      <div class="turn-box">
+        <div class="turn-label">Current Ball Turn (1–10)</div>
+        <div id="currentTurnText" class="turn-player">#1 Player 1</div>
+        <div id="nextTurnText" class="meta">Next: #2 Player 2</div>
       </div>
     </div>
+    <div id="recentBalls" class="balls-row"></div>
+  </div>
 
-    <!-- Primary Mode Switcher Tabs -->
-    <div class="bg-pitch-800/90 border-t border-pitch-700/80">
-      <div class="max-w-6xl mx-auto px-3 sm:px-6 flex gap-2 py-2">
-        <button
-          id="tabBallDuty"
-          type="button"
-          role="tab"
-          aria-selected="true"
-          class="flex-1 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer bg-white text-pitch-900 shadow-sm"
-        >
-          <span>⚾</span>
-          <span>Ball Bari (Rotation)</span>
-        </button>
-        <button
-          id="tabScoring"
-          type="button"
-          role="tab"
-          aria-selected="false"
-          class="flex-1 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer text-pitch-100 hover:bg-pitch-700/70"
-        >
-          <span>🏏</span>
-          <span>Live Cricket Scoring</span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- Toast / Inline Notification Banner (replaces alert/confirm) -->
-  <div id="toastBanner" class="max-w-6xl w-full mx-auto px-3 sm:px-6 pt-3 hidden" role="status" aria-live="polite">
-    <div id="toastInner" class="rounded-2xl px-4 py-3 text-sm font-semibold flex items-center justify-between gap-3 shadow-sm border">
-      <span id="toastMessage"></span>
-      <button id="toastClose" type="button" class="text-xs uppercase tracking-wider opacity-75 hover:opacity-100 font-bold cursor-pointer">
-        Close
-      </button>
+  <div class="card">
+    <div class="section-title">Ball-by-Ball Scoring</div>
+    <div class="btn-grid">
+      <button class="primary" onclick="addRun(0)">0 (Dot)</button>
+      <button class="primary" onclick="addRun(1)">+1 Run</button>
+      <button class="primary" onclick="addRun(2)">+2 Runs</button>
+      <button class="primary" onclick="addRun(3)">+3 Runs</button>
+      <button class="primary" onclick="addRun(4)">+4 Four</button>
+      <button class="primary" onclick="addRun(6)">+6 Six</button>
+      <button class="warn" onclick="addExtra('WD')">Wide (+1)</button>
+      <button class="warn" onclick="addExtra('NB')">No Ball (+1)</button>
+      <button class="danger" onclick="addWicket()">Wicket (Out)</button>
+      <button onclick="rotateTurnManual()">Next Turn</button>
+      <button onclick="undoLast()">Undo Last</button>
+      <button class="danger" onclick="resetMatch()">Reset Match</button>
     </div>
   </div>
 
-  <!-- Main Workspace -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-6">
-    <!-- ===================================================================== -->
-    <!-- SECTION 1: BALL DUTY ROTATION TAB (BALL BARI SYSTEM)                  -->
-    <!-- ===================================================================== -->
-    <section id="sectionBallDuty" class="space-y-6">
-      <!-- Hero Card: Who is NEXT to bring the ball -->
-      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/90 p-4 sm:p-6 overflow-hidden relative">
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-          <div class="space-y-2">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200">
-              <span>Next Ball Duty (Agli Bari)</span>
-            </div>
-            <div class="flex flex-wrap items-baseline gap-3">
-              <h2 id="nextPlayerName" class="text-3xl sm:text-5xl font-extrabold text-slate-900 capitalize tracking-tight">
-                waseem
-              </h2>
-              <span id="nextPlayerIndexBadge" class="text-sm sm:text-base font-semibold text-pitch-700 bg-pitch-100 px-3 py-1 rounded-full">
-                #2 of 10
-              </span>
-            </div>
-            <p id="lastCompletedHint" class="text-xs sm:text-sm text-slate-600">
-              Last match completed: <strong class="text-slate-800 capitalize">rizwan</strong> • Tap below once ball arrives for the next match.
-            </p>
-          </div>
-
-          <!-- Primary Action Buttons -->
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-            <button
-              id="btnUndoBallTurn"
-              type="button"
-              class="tap-card px-4 py-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
-              title="Undo last ball duty turn"
-            >
-              <span>↩</span>
-              <span>Undo Turn</span>
-            </button>
-            <button
-              id="btnMarkBallDone"
-              type="button"
-              class="tap-card px-6 py-4 rounded-2xl bg-pitch-600 hover:bg-pitch-700 text-white font-extrabold text-base sm:text-lg shadow-lg shadow-pitch-600/25 flex items-center justify-center gap-2.5 cursor-pointer"
-            >
-              <span>✅</span>
-              <span>Done / Ball Aa Gayi (Next Turn)</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Two-Column Grid: 10-Player Rotation Queue + Ball Duty History Log -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Left 7 Cols: Rotation Order & Management -->
-        <div class="lg:col-span-7 bg-white rounded-3xl shadow-sm border border-slate-200/90 p-4 sm:p-6 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-lg font-extrabold text-slate-900">Ball Rotation Order</h3>
-              <p class="text-xs text-slate-500">Tap any name to set as Next, or edit/add/reorder players.</p>
-            </div>
-            <button
-              id="btnResetDefaultRotation"
-              type="button"
-              class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
-            >
-              Reset Default (Rizwan Done)
-            </button>
-          </div>
-
-          <!-- Add New Player Form -->
-          <form id="addPlayerForm" class="flex gap-2">
-            <input
-              id="newPlayerInput"
-              type="text"
-              placeholder="Add new player name (e.g. bilal)..."
-              class="flex-1 min-w-0 px-4 py-2.5 rounded-xl border border-slate-300 focus:border-pitch-600 focus:ring-2 focus:ring-pitch-600/20 outline-none text-sm font-medium"
-            />
-            <button
-              type="submit"
-              class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shrink-0 cursor-pointer transition"
-            >
-              + Add
-            </button>
-          </form>
-
-          <!-- Player List Container -->
-          <ul id="rotationList" class="space-y-2"></ul>
-        </div>
-
-        <!-- Right 5 Cols: Ball Duty Record / History -->
-        <div class="lg:col-span-5 bg-white rounded-3xl shadow-sm border border-slate-200/90 p-4 sm:p-6 flex flex-col">
-          <div class="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 class="text-lg font-extrabold text-slate-900">Ball Duty Record</h3>
-              <p class="text-xs text-slate-500">Who brought the ball &amp; when</p>
-            </div>
-            <button
-              id="btnClearBallHistory"
-              type="button"
-              class="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-            >
-              Clear Log
-            </button>
-          </div>
-
-          <div id="ballHistoryList" class="space-y-2.5 max-h-[480px] overflow-y-auto pr-1 flex-1"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- SECTION 2: LIVE BALL-BY-BALL CRICKET SCORING TAB                      -->
-    <!-- ===================================================================== -->
-    <section id="sectionScoring" class="space-y-6 hidden">
-      <!-- Live Scoreboard Banner -->
-      <div class="bg-pitch-900 text-white rounded-3xl shadow-md p-4 sm:p-6 space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2 flex-wrap">
-            <input
-              id="matchTitleInput"
-              type="text"
-              value="Match #1 — Evening Tape/Hard Ball"
-              aria-label="Match Title"
-              class="bg-pitch-800/90 border border-pitch-700 rounded-xl px-3 py-1.5 text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
-            />
-            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-              LIVE
-            </span>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <button
-              id="btnSaveMatchRecord"
-              type="button"
-              class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-pitch-950 font-extrabold text-xs sm:text-sm transition cursor-pointer shadow"
-            >
-              💾 Save Match Record
-            </button>
-            <button
-              id="btnStartNewMatch"
-              type="button"
-              class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm border border-white/15 transition cursor-pointer"
-            >
-              🔄 New Match
-            </button>
-          </div>
-        </div>
-
-        <!-- Big Score, Overs & CRR Readout -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 items-center">
-          <div class="col-span-2 bg-pitch-800/75 rounded-2xl p-4 border border-pitch-700/70">
-            <div class="text-xs uppercase tracking-wider text-pitch-100/75 font-semibold">Total Score</div>
-            <div class="flex items-baseline gap-2 mt-1">
-              <span id="scoreRunsWickets" class="text-4xl sm:text-5xl font-extrabold tracking-tight">0 / 0</span>
-              <span id="scoreOversText" class="text-lg sm:text-xl font-bold text-emerald-300">(0.0 ov)</span>
-            </div>
-          </div>
-
-          <div class="bg-pitch-800/75 rounded-2xl p-4 border border-pitch-700/70">
-            <div class="text-xs uppercase tracking-wider text-pitch-100/75 font-semibold">Run Rate (CRR)</div>
-            <div id="scoreCRR" class="text-2xl sm:text-3xl font-extrabold text-amber-300 mt-1">0.00</div>
-          </div>
-
-          <div class="bg-pitch-800/75 rounded-2xl p-4 border border-pitch-700/70">
-            <div class="text-xs uppercase tracking-wider text-pitch-100/75 font-semibold">Extras (Wd/Nb)</div>
-            <div id="scoreExtras" class="text-2xl sm:text-3xl font-extrabold text-sky-300 mt-1">0</div>
-          </div>
-        </div>
-
-        <!-- Current Over Ball-by-Ball Pills -->
-        <div class="bg-pitch-950/50 rounded-2xl p-3.5 border border-pitch-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-xs font-bold uppercase tracking-wider text-pitch-100/80 mr-1">This Over:</span>
-            <div id="currentOverPills" class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-xs text-pitch-100/50 italic">No balls bowled yet</span>
-            </div>
-          </div>
-          <button
-            id="btnManualNewOver"
-            type="button"
-            class="px-3 py-1.5 rounded-xl text-xs font-bold bg-pitch-800 hover:bg-pitch-700 text-pitch-100 border border-pitch-600/60 self-start sm:self-auto cursor-pointer"
-          >
-            + Next Over
-          </button>
-        </div>
-      </div>
-
-      <!-- Batters, Bowler & Strike Control Bar -->
-      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/90 p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm sm:text-base font-extrabold text-slate-900 uppercase tracking-wide">
-            Crease &amp; Strike Control
-          </h3>
-          <button
-            id="btnRotateStrike"
-            type="button"
-            class="tap-card px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm shadow-sm flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>⇄</span>
-            <span>Rotate Strike</span>
-          </button>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <!-- Striker -->
-          <div id="strikerBox" class="rounded-2xl p-3 border-2 border-pitch-600 bg-pitch-50/70">
-            <div class="flex items-center justify-between text-xs font-bold mb-1">
-              <span class="text-pitch-800">★ ON STRIKE</span>
-              <span id="strikerStats" class="text-slate-600 font-semibold">0 (0b)</span>
-            </div>
-            <input
-              id="strikerNameInput"
-              type="text"
-              aria-label="Striker Name"
-              class="w-full bg-white border border-pitch-300 rounded-xl px-3 py-1.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-pitch-500"
-            />
-          </div>
-
-          <!-- Non-Striker -->
-          <div id="nonStrikerBox" class="rounded-2xl p-3 border border-slate-200 bg-slate-50/80">
-            <div class="flex items-center justify-between text-xs font-bold mb-1">
-              <span class="text-slate-500">NON-STRIKER</span>
-              <span id="nonStrikerStats" class="text-slate-600 font-semibold">0 (0b)</span>
-            </div>
-            <input
-              id="nonStrikerNameInput"
-              type="text"
-              aria-label="Non-Striker Name"
-              class="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-pitch-500"
-            />
-          </div>
-
-          <!-- Bowler -->
-          <div class="rounded-2xl p-3 border border-slate-200 bg-slate-50/80">
-            <div class="flex items-center justify-between text-xs font-bold mb-1">
-              <span class="text-indigo-700">BOWLER</span>
-              <span id="bowlerStats" class="text-slate-600 font-semibold">0.0 ov</span>
-            </div>
-            <input
-              id="bowlerNameInput"
-              type="text"
-              aria-label="Bowler Name"
-              class="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-        </div>
-      </div>
-
-      <!-- Quick Tap Scoring Pad (Runs 0-6 + Wide, No-Ball, Out + Undo) -->
-      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/90 p-4 sm:p-6 space-y-4">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h3 class="text-lg font-extrabold text-slate-900">Ball Entry Pad</h3>
-            <p class="text-xs text-slate-500">
-              Odd runs (1, 3, 5) &amp; end of over auto-rotate strike.
-            </p>
-          </div>
-          <button
-            id="btnUndoBall"
-            type="button"
-            class="score-btn px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>↩</span>
-            <span>Undo Last Ball</span>
-          </button>
-        </div>
-
-        <!-- Runs 0 to 6 -->
-        <div class="grid grid-cols-4 sm:grid-cols-7 gap-2.5 sm:gap-3">
-          <button type="button" data-run="0" class="run-btn score-btn py-4 sm:py-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 border-2 border-slate-200 font-extrabold text-xl sm:text-2xl flex flex-col items-center justify-center cursor-pointer">
-            <span>0</span>
-            <span class="text-[10px] font-semibold uppercase text-slate-500">Dot</span>
-          </button>
-          <button type="button" data-run="1" class="run-btn score-btn py-4 sm:py-5 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-900 border-2 border-sky-200 font-extrabold text-xl sm:text-2xl flex flex-col items-center justify-center cursor-pointer">
-            <span>1</span>
-            <span class="text-[10px] font-semibold uppercase text-sky-700">Run</span>
-          </button>
-          <button type="button" data-run="2" class="run-btn score-btn py-4 sm:py-5 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-900 border-2 border-sky-200 font-extrabold text-xl sm:text-2xl flex flex-col items-center justify-center cursor-pointer">
-            <span>2</span>
-            <span class="text-[10px] font-semibold uppercase text-sky-700">Runs</span>
-          </button>
-          <button type="button" data-run="3" class="run-btn score-btn py-4 sm:py-5 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-900 border-2 border-sky-200 font-extrabold text-xl sm:text-2xl flex flex-col items-center justify-center cursor-pointer">
-            <span>3</span>
-            <span class="text-[10px] font-semibold uppercase text-sky-700">Runs</span>
-          </button>
-          <button type="button" data-run="4" class="run-btn score-btn py-4 sm:py-5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white border-2 border-emerald-600 shadow-md shadow-emerald-500/20 font-extrabold text-xl sm:text-2xl flex flex-col items-center justify-center cursor-pointer">
-            <span>4</span>
-            <span class="text-[10px] font-bold uppercase text-emerald-100">Four</span>
-          </button>
-          <button type="button" data-run="5" class="run-btn score-btn py-4 sm:py-5 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-900 border-2 border-sky-200 font-extrabold text-xl sm:text-2xl flex flex-col items-center justify-center cursor-pointer">
-            <span>5</span>
-            <span class="text-[10px] font-semibold uppercase text-sky-700">Runs</span>
-          </button>
-          <button type="button" data-run="6" class="run-btn score-btn col-span-2 sm:col-span-1 py-4 sm:py-5 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white border-2 border-purple-700 shadow-md shadow-purple-600/20 font-extrabold text-xl sm:text-2xl flex flex-col items-center justify-center cursor-pointer">
-            <span>6</span>
-            <span class="text-[10px] font-bold uppercase text-purple-100">Sixer</span>
-          </button>
-        </div>
-
-        <!-- Extras & Wicket Row: Wide, No Ball, Out -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-          <button
-            id="btnWide"
-            type="button"
-            class="score-btn py-3.5 px-4 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 border-2 border-amber-300 font-extrabold text-base flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>WD</span>
-            <span class="text-xs font-bold bg-amber-900/10 px-2 py-0.5 rounded-full">+1 Wide</span>
-          </button>
-          <button
-            id="btnNoBall"
-            type="button"
-            class="score-btn py-3.5 px-4 rounded-2xl bg-orange-100 hover:bg-orange-200 text-orange-950 border-2 border-orange-300 font-extrabold text-base flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>NB</span>
-            <span class="text-xs font-bold bg-orange-900/10 px-2 py-0.5 rounded-full">+1 No Ball</span>
-          </button>
-          <button
-            id="btnWicket"
-            type="button"
-            class="score-btn py-3.5 px-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white border-2 border-rose-700 shadow-md shadow-rose-600/20 font-extrabold text-base flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>OUT</span>
-            <span class="text-xs font-bold bg-white/20 px-2 py-0.5 rounded-full">Wicket (W)</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Ball-by-Ball Log & Saved Match Records -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Ball-by-Ball Log -->
-        <div class="lg:col-span-7 bg-white rounded-3xl shadow-sm border border-slate-200/90 p-4 sm:p-6">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <div>
-              <h3 class="text-lg font-extrabold text-slate-900">Ball-by-Ball Record</h3>
-              <p class="text-xs text-slate-500">Every delivery logged in chronological order</p>
-            </div>
-            <span id="totalBallsCountBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
-              0 entries
-            </span>
-          </div>
-          <div id="ballByBallLog" class="space-y-2 max-h-[380px] overflow-y-auto pr-1"></div>
-        </div>
-
-        <!-- Saved Matches Record -->
-        <div class="lg:col-span-5 bg-white rounded-3xl shadow-sm border border-slate-200/90 p-4 sm:p-6">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <div>
-              <h3 class="text-lg font-extrabold text-slate-900">Saved Match Records</h3>
-              <p class="text-xs text-slate-500">Stored offline on this device</p>
-            </div>
-            <button
-              id="btnClearSavedMatches"
-              type="button"
-              class="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-            >
-              Clear All
-            </button>
-          </div>
-          <div id="savedMatchesList" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- ===================================================================== -->
-  <!-- OFFLINE BACKUP & EXPORT/IMPORT MODAL (JSON + CSV)                    -->
-  <!-- ===================================================================== -->
-  <div id="backupModal" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
-    <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between gap-2">
-        <div>
-          <h2 id="backupModalTitle" class="text-lg sm:text-xl font-extrabold text-slate-900">
-            Offline Backup &amp; Export (JSON / CSV)
-          </h2>
-          <p class="text-xs text-slate-500">
-            Save your ball rotation &amp; match records to your phone/PC or restore anytime.
-          </p>
-        </div>
-        <button id="btnCloseBackup" type="button" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center cursor-pointer">
-          ✕
-        </button>
-      </div>
-
-      <!-- Download Buttons -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <button
-          id="btnDownloadJSON"
-          type="button"
-          class="py-3 px-4 rounded-2xl bg-pitch-600 hover:bg-pitch-700 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
-        >
-          <span>⬇</span>
-          <span>Download Full JSON Backup</span>
-        </button>
-        <button
-          id="btnDownloadCSV"
-          type="button"
-          class="py-3 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
-        >
-          <span>📊</span>
-          <span>Download CSV Report</span>
-        </button>
-      </div>
-
-      <!-- Copy / Paste JSON Restore -->
-      <div class="space-y-2 pt-2 border-t border-slate-100">
-        <div class="flex items-center justify-between">
-          <label for="jsonBackupTextarea" class="text-xs font-bold uppercase tracking-wider text-slate-600">
-            JSON Data (Copy or Paste to Restore)
-          </label>
-          <button id="btnCopyJSON" type="button" class="text-xs font-bold text-pitch-700 hover:underline cursor-pointer">
-            Copy JSON
-          </button>
-        </div>
-        <textarea
-          id="jsonBackupTextarea"
-          rows="6"
-          class="w-full rounded-2xl border border-slate-300 p-3 text-xs font-mono bg-slate-50 focus:outline-none focus:ring-2 focus:ring-pitch-600"
-        ></textarea>
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <label class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer">
-            <span>📂 Import JSON File</span>
-            <input id="fileImportJSON" type="file" accept=".json,application/json" class="hidden" />
-          </label>
-          <button
-            id="btnRestoreFromTextarea"
-            type="button"
-            class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs cursor-pointer"
-          >
-            Restore JSON Data
-          </button>
-        </div>
-      </div>
-    </div>
+  <div class="card">
+    <div class="section-title">10-Player Fixed Rotation Sequence</div>
+    <div id="playersList" class="players-grid"></div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- APPLICATION LOGIC (100% OFFLINE VIA LOCALSTORAGE)                     -->
-  <!-- ===================================================================== -->
-  <script>
-    (function () {
-      'use strict';
+  <div class="card">
+    <div class="section-title">Live Match Room</div>
+    <div class="room-row">
+      <input id="roomInput" type="text" value="live-match-1" placeholder="Match room ID (e.g. live-match-1)" />
+      <button onclick="changeRoom()">Switch Room</button>
+    </div>
+    <div class="meta" style="margin-top:6px;">
+      Open the same link &amp; room ID on any phone or browser to see live updates automatically.
+    </div>
+  </div>
+</div>
 
-      // Storage key for all offline data
-      const STORAGE_KEY = 'CRICKET_BARI_AND_SCORING_V1';
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-      // Pre-loaded 10 players from the user's sheet:
-      // 'rizwan' was completed on the last match, so index 1 ('waseem') is NEXT.
-      const DEFAULT_PLAYERS = [
-        'rizwan',
-        'waseem',
-        'fakhar',
-        'asjid',
-        'ayaz',
-        'junaid',
-        'ali',
-        'harish',
-        'khurram',
-        'danyal'
-      ];
+  const firebaseConfig = {
+    apiKey: "AIzaSyBavhC-aI47DCD3YEyFHojqq8Owroosz4A",
+    authDomain: "cricket-bd5ed.firebaseapp.com",
+    databaseURL: "https://cricket-bd5ed-default-rtdb.firebaseio.com",
+    projectId: "cricket-bd5ed",
+    storageBucket: "cricket-bd5ed.firebasestorage.app",
+    messagingSenderId: "218710973757",
+    appId: "1:218710973757:web:fefada6a82883d8342b954",
+    measurementId: "G-22BVRHK9MN"
+  };
 
-      /**
-       * Creates a clean initial live match state.
-       */
-      function createInitialMatch(matchNumber = 1) {
-        return {
-          id: 'match_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          title: `Match #${matchNumber}`,
-          startedAt: new Date().toISOString(),
-          runs: 0,
-          wickets: 0,
-          extras: 0,
-          legalBalls: 0, // Each legal ball increments by 1; 6 legal balls = 1.0 over
-          manualOversOffset: 0, // Allows "+ Next Over" if user manually advances over
-          striker: 'Batter 1',
-          nonStriker: 'Batter 2',
-          bowler: 'Bowler 1',
-          batterStats: {
-            'Batter 1': { runs: 0, balls: 0 },
-            'Batter 2': { runs: 0, balls: 0 }
-          },
-          bowlerStats: {
-            'Bowler 1': { legalBalls: 0, runsConceded: 0, wickets: 0 }
-          },
-          ballLog: [] // Chronological entries for undo & ball-by-ball history
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  const DEFAULT_PLAYERS = [
+    "Player 1", "Player 2", "Player 3", "Player 4", "Player 5",
+    "Player 6", "Player 7", "Player 8", "Player 9", "Player 10"
+  ];
+
+  function createFreshState() {
+    return {
+      runs: 0,
+      wickets: 0,
+      extras: 0,
+      legalBalls: 0,
+      turnIndex: 0,
+      players: [...DEFAULT_PLAYERS],
+      history: [],
+      updatedAt: Date.now()
+    };
+  }
+
+  let currentRoom = localStorage.getItem("cricket_live_room") || "live-match-1";
+  document.getElementById("roomInput").value = currentRoom;
+
+  let state = loadLocalState(currentRoom);
+  let dbRef = ref(db, `matches/${currentRoom}`);
+  let unsubscribe = null;
+
+  function localKey(room) {
+    return `cricket_local_state_${room}`;
+  }
+
+  function loadLocalState(room) {
+    try {
+      const raw = localStorage.getItem(localKey(room));
+      if (!raw) return createFreshState();
+      const parsed = JSON.parse(raw);
+      return {
+        ...createFreshState(),
+        ...parsed,
+        players: Array.isArray(parsed.players) && parsed.players.length === 10
+          ? parsed.players
+          : [...DEFAULT_PLAYERS],
+        history: Array.isArray(parsed.history) ? parsed.history : []
+      };
+    } catch {
+      return createFreshState();
+    }
+  }
+
+  function saveLocalState(room, nextState) {
+    try {
+      localStorage.setItem(localKey(room), JSON.stringify(nextState));
+    } catch {}
+  }
+
+  function setStatus(text, ok = true) {
+    const el = document.getElementById("syncStatus");
+    el.textContent = text;
+    el.style.color = ok ? "#4ade80" : "#fbbf24";
+  }
+
+  async function commitState(nextState) {
+    state = {
+      ...nextState,
+      updatedAt: Date.now()
+    };
+    saveLocalState(currentRoom, state);
+    render();
+    try {
+      await set(dbRef, state);
+      setStatus(`Live Synced (${currentRoom})`, true);
+    } catch (err) {
+      setStatus("Offline / Retrying sync...", false);
+    }
+  }
+
+  function bindRoomListener(room) {
+    if (unsubscribe) unsubscribe();
+    dbRef = ref(db, `matches/${room}`);
+    setStatus(`Connecting (${room})...`, false);
+
+    unsubscribe = onValue(dbRef, (snapshot) => {
+      if (snapshot.exists()) {
+        const remote = snapshot.val();
+        state = {
+          ...createFreshState(),
+          ...remote,
+          players: Array.isArray(remote.players) && remote.players.length === 10
+            ? remote.players
+            : [...DEFAULT_PLAYERS],
+          history: Array.isArray(remote.history) ? remote.history : []
         };
+        saveLocalState(room, state);
+        render();
+        setStatus(`Live Synced (${room})`, true);
+      } else {
+        set(dbRef, state).catch(() => {});
+        setStatus(`Room Ready (${room})`, true);
       }
-
-      /**
-       * Creates default application state with 'rizwan' already done in last match
-       * so 'waseem' is immediately highlighted as NEXT.
-       */
-      function createDefaultState() {
-        const nowIso = new Date().toISOString();
-        return {
-          activeTab: 'ballDuty',
-          rotation: {
-            players: [...DEFAULT_PLAYERS],
-            nextIndex: 1, // 0 = rizwan (done), 1 = waseem (next)
-            lastCompletedPlayer: 'rizwan',
-            history: [
-              {
-                id: 'init_rizwan_last_match',
-                player: 'rizwan',
-                completedAt: nowIso,
-                note: 'Completed in previous match (pre-loaded)'
-              }
-            ],
-            undoStack: []
-          },
-          currentMatch: createInitialMatch(1),
-          matchUndoStack: [],
-          savedMatches: []
-        };
-      }
-
-      let state = loadState();
-      let toastTimeout = null;
-
-      /**
-       * Safely loads state from localStorage with fallback to default state.
-       */
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) {
-            const initial = createDefaultState();
-            saveState(initial);
-            return initial;
-          }
-          const parsed = JSON.parse(raw);
-          const fallback = createDefaultState();
-          return {
-            activeTab: parsed.activeTab === 'scoring' ? 'scoring' : 'ballDuty',
-            rotation: {
-              players: Array.isArray(parsed.rotation?.players) && parsed.rotation.players.length > 0
-                ? parsed.rotation.players
-                : [...fallback.rotation.players],
-              nextIndex: typeof parsed.rotation?.nextIndex === 'number'
-                ? parsed.rotation.nextIndex
-                : 1,
-              lastCompletedPlayer: parsed.rotation?.lastCompletedPlayer ?? 'rizwan',
-              history: Array.isArray(parsed.rotation?.history) ? parsed.rotation.history : [],
-              undoStack: Array.isArray(parsed.rotation?.undoStack) ? parsed.rotation.undoStack : []
-            },
-            currentMatch: parsed.currentMatch ? normalizeMatch(parsed.currentMatch) : createInitialMatch(1),
-            matchUndoStack: Array.isArray(parsed.matchUndoStack) ? parsed.matchUndoStack : [],
-            savedMatches: Array.isArray(parsed.savedMatches) ? parsed.savedMatches : []
-          };
-        } catch (err) {
-          console.error('Failed to load state from localStorage:', err);
-          return createDefaultState();
-        }
-      }
-
-      /**
-       * Ensures all match fields exist even if restored from older/partial JSON.
-       */
-      function normalizeMatch(m) {
-        const base = createInitialMatch(1);
-        return {
-          ...base,
-          ...m,
-          batterStats: m.batterStats || base.batterStats,
-          bowlerStats: m.bowlerStats || base.bowlerStats,
-          ballLog: Array.isArray(m.ballLog) ? m.ballLog : []
-        };
-      }
-
-      /**
-       * Persists state to localStorage.
-       */
-      function saveState(nextState = state) {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
-        } catch (err) {
-          console.error('Failed to save to localStorage:', err);
-          showToast('Storage warning: could not save locally.', 'error');
-        }
-      }
-
-      /**
-       * Displays a clean non-blocking status banner instead of browser alert().
-       */
-      function showToast(message, type = 'success') {
-        const banner = document.getElementById('toastBanner');
-        const inner = document.getElementById('toastInner');
-        const msgEl = document.getElementById('toastMessage');
-
-        msgEl.textContent = message;
-        inner.className = 'rounded-2xl px-4 py-3 text-sm font-semibold flex items-center justify-between gap-3 shadow-sm border ';
-
-        if (type === 'error') {
-          inner.className += 'bg-rose-50 text-rose-900 border-rose-200';
-        } else if (type === 'warn') {
-          inner.className += 'bg-amber-50 text-amber-950 border-amber-200';
-        } else {
-          inner.className += 'bg-pitch-50 text-pitch-900 border-pitch-200';
-        }
-
-        banner.classList.remove('hidden');
-        if (toastTimeout) clearTimeout(toastTimeout);
-        toastTimeout = setTimeout(() => {
-          banner.classList.add('hidden');
-        }, 3600);
-      }
-
-      /**
-       * Formats an ISO timestamp into readable local date & time.
-       */
-      function formatDateTime(isoStr) {
-        try {
-          const d = new Date(isoStr);
-          if (Number.isNaN(d.getTime())) return isoStr;
-          return d.toLocaleString([], {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-          });
-        } catch {
-          return isoStr;
-        }
-      }
-
-      /**
-       * Formats legal balls into cricket over notation (e.g., 8 legal balls -> "1.2").
-       */
-      function formatOvers(legalBalls, manualOversOffset = 0) {
-        const completedOvers = Math.floor(legalBalls / 6) + (manualOversOffset || 0);
-        const ballsInOver = legalBalls % 6;
-        return `${Math.max(0, completedOvers)}.${ballsInOver}`;
-      }
-
-      /**
-       * Computes Current Run Rate (CRR).
-       */
-      function computeCRR(runs, legalBalls, manualOversOffset = 0) {
-        const totalOversDecimal = (legalBalls / 6) + (manualOversOffset || 0);
-        if (totalOversDecimal <= 0) return '0.00';
-        return (runs / totalOversDecimal).toFixed(2);
-      }
-
-      // =====================================================================
-      // TAB SWITCHING
-      // =====================================================================
-      function setActiveTab(tabName) {
-        state.activeTab = tabName;
-        saveState();
-
-        const tabDuty = document.getElementById('tabBallDuty');
-        const tabScoring = document.getElementById('tabScoring');
-        const secDuty = document.getElementById('sectionBallDuty');
-        const secScoring = document.getElementById('sectionScoring');
-
-        if (tabName === 'scoring') {
-          tabScoring.setAttribute('aria-selected', 'true');
-          tabDuty.setAttribute('aria-selected', 'false');
-          tabScoring.className = 'flex-1 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer bg-white text-pitch-900 shadow-sm';
-          tabDuty.className = 'flex-1 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer text-pitch-100 hover:bg-pitch-700/70';
-          secDuty.classList.add('hidden');
-          secScoring.classList.remove('hidden');
-        } else {
-          tabDuty.setAttribute('aria-selected', 'true');
-          tabScoring.setAttribute('aria-selected', 'false');
-          tabDuty.className = 'flex-1 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer bg-white text-pitch-900 shadow-sm';
-          tabScoring.className = 'flex-1 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer text-pitch-100 hover:bg-pitch-700/70';
-          secScoring.classList.add('hidden');
-          secDuty.classList.remove('hidden');
-        }
-      }
-
-      // =====================================================================
-      // BALL DUTY ROTATION ACTIONS
-      // =====================================================================
-      function getNormalizedNextIndex() {
-        const len = state.rotation.players.length;
-        if (len === 0) return 0;
-        return ((state.rotation.nextIndex % len) + len) % len;
-      }
-
-      function markCurrentBallTurnDone() {
-        const players = state.rotation.players;
-        if (players.length === 0) {
-          showToast('Add at least one player first!', 'warn');
-          return;
-        }
-
-        // Snapshot for Undo Turn
-        state.rotation.undoStack.push({
-          nextIndex: state.rotation.nextIndex,
-          lastCompletedPlayer: state.rotation.lastCompletedPlayer,
-          historyTopId: state.rotation.history[0]?.id || null
-        });
-        if (state.rotation.undoStack.length > 30) {
-          state.rotation.undoStack.shift();
-        }
-
-        const idx = getNormalizedNextIndex();
-        const completedPlayer = players[idx];
-        const nextIdx = (idx + 1) % players.length;
-        const upcomingPlayer = players[nextIdx];
-
-        state.rotation.lastCompletedPlayer = completedPlayer;
-        state.rotation.nextIndex = nextIdx;
-        state.rotation.history.unshift({
-          id: 'duty_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          player: completedPlayer,
-          completedAt: new Date().toISOString(),
-          note: `Ball received • Next: ${upcomingPlayer}`
-        });
-
-        saveState();
-        renderBallDuty();
-        showToast(`${completedPlayer.toUpperCase()} done! Next ball duty: ${upcomingPlayer.toUpperCase()}`);
-      }
-
-      function undoLastBallTurn() {
-        const snap = state.rotation.undoStack.pop();
-        if (!snap) {
-          showToast('Nothing to undo in ball rotation.', 'warn');
-          return;
-        }
-
-        state.rotation.nextIndex = snap.nextIndex;
-        state.rotation.lastCompletedPlayer = snap.lastCompletedPlayer;
-        if (snap.historyTopId && state.rotation.history[0]?.id === snap.historyTopId) {
-          state.rotation.history.shift();
-        }
-
-        saveState();
-        renderBallDuty();
-        showToast('Undid last ball duty turn.');
-      }
-
-      function addPlayerToRotation(nameRaw) {
-        const clean = (nameRaw || '').trim();
-        if (!clean) {
-          showToast('Please enter a player name.', 'warn');
-          return;
-        }
-        state.rotation.players.push(clean);
-        saveState();
-        renderBallDuty();
-        showToast(`Added "${clean}" to rotation list.`);
-      }
-
-      function editPlayerName(index) {
-        const current = state.rotation.players[index];
-        if (current === undefined) return;
-        // Inline quick rename via prompt-free modal/input replacement
-        const listEl = document.getElementById('rotationList');
-        const row = listEl.querySelector(`[data-player-index="${index}"]`);
-        if (!row) return;
-
-        const nameContainer = row.querySelector('.player-name-slot');
-        if (!nameContainer) return;
-
-        nameContainer.innerHTML = `
-          <div class="flex items-center gap-1.5">
-            <input
-              type="text"
-              value="${escapeHtml(current)}"
-              class="edit-player-input px-2.5 py-1 rounded-lg border border-pitch-500 text-sm font-bold text-slate-900 bg-white w-36 sm:w-44 focus:outline-none"
-            />
-            <button type="button" class="save-edit-btn px-2.5 py-1 rounded-lg bg-pitch-600 text-white text-xs font-bold cursor-pointer">Save</button>
-          </div>
-        `;
-
-        const input = nameContainer.querySelector('.edit-player-input');
-        const saveBtn = nameContainer.querySelector('.save-edit-btn');
-        input.focus();
-        input.select();
-
-        const commitEdit = () => {
-          const val = input.value.trim();
-          if (val) {
-            if (state.rotation.lastCompletedPlayer === current) {
-              state.rotation.lastCompletedPlayer = val;
-            }
-            state.rotation.players[index] = val;
-            saveState();
-            showToast(`Updated name to "${val}".`);
-          }
-          renderBallDuty();
-        };
-
-        saveBtn.addEventListener('click', commitEdit);
-        input.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            commitEdit();
-          } else if (e.key === 'Escape') {
-            renderBallDuty();
-          }
-        });
-      }
-
-      function movePlayer(index, delta) {
-        const target = index + delta;
-        const players = state.rotation.players;
-        if (target < 0 || target >= players.length) return;
-
-        const currentNextIdx = getNormalizedNextIndex();
-        const nextPlayerName = players[currentNextIdx];
-
-        const temp = players[index];
-        players[index] = players[target];
-        players[target] = temp;
-
-        // Keep the same player highlighted as NEXT after reordering
-        const updatedNextIdx = players.indexOf(nextPlayerName);
-        if (updatedNextIdx !== -1) {
-          state.rotation.nextIndex = updatedNextIdx;
-        }
-
-        saveState();
-        renderBallDuty();
-      }
-
-      function removePlayer(index) {
-        if (state.rotation.players.length <= 1) {
-          showToast('At least 1 player must stay in the list.', 'warn');
-          return;
-        }
-        const removed = state.rotation.players[index];
-        state.rotation.players.splice(index, 1);
-        state.rotation.nextIndex = getNormalizedNextIndex();
-        saveState();
-        renderBallDuty();
-        showToast(`Removed "${removed}" from list.`);
-      }
-
-      function setPlayerAsNext(index) {
-        state.rotation.nextIndex = index;
-        saveState();
-        renderBallDuty();
-        showToast(`"${state.rotation.players[index]}" is now NEXT for ball duty.`);
-      }
-
-      function resetDefaultRotation() {
-        const fresh = createDefaultState();
-        state.rotation = fresh.rotation;
-        saveState();
-        renderBallDuty();
-        showToast('Reset to default 10 players (Rizwan done, Waseem next).');
-      }
-
-      function clearBallHistory() {
-        state.rotation.history = [];
-        saveState();
-        renderBallDuty();
-        showToast('Ball duty history cleared.');
-      }
-
-      function renderBallDuty() {
-        const players = state.rotation.players;
-        const nextIdx = getNormalizedNextIndex();
-        const nextPlayer = players[nextIdx] || 'None';
-
-        document.getElementById('nextPlayerName').textContent = nextPlayer;
-        document.getElementById('nextPlayerIndexBadge').textContent =
-          players.length > 0 ? `#${nextIdx + 1} of ${players.length}` : '0 players';
-
-        const lastHint = document.getElementById('lastCompletedHint');
-        if (state.rotation.lastCompletedPlayer) {
-          lastHint.innerHTML = `Last completed: <strong class="text-slate-800 capitalize">${escapeHtml(state.rotation.lastCompletedPlayer)}</strong> • Tap <strong>Done</strong> when ball arrives.`;
-        } else {
-          lastHint.textContent = 'Tap Done when ball arrives to log turn and advance.';
-        }
-
-        // Render 10+ player rotation list
-        const listEl = document.getElementById('rotationList');
-        listEl.innerHTML = '';
-
-        players.forEach((player, idx) => {
-          const isNext = idx === idx && idx === nextIdx;
-          const li = document.createElement('li');
-          li.setAttribute('data-player-index', String(idx));
-          li.className = isNext
-            ? 'rounded-2xl p-3 border-2 border-pitch-600 bg-pitch-50 shadow-xs flex items-center justify-between gap-2'
-            : 'rounded-2xl p-3 border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-between gap-2';
-
-          li.innerHTML = `
-            <div class="flex items-center gap-3 min-w-0">
-              <span class="w-7 h-7 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0 ${
-                isNext ? 'bg-pitch-600 text-white' : 'bg-slate-100 text-slate-700'
-              }">${idx + 1}</span>
-              <div class="player-name-slot truncate">
-                <button type="button" class="set-next-btn text-left font-bold text-sm sm:text-base capitalize truncate cursor-pointer ${
-                  isNext ? 'text-pitch-900' : 'text-slate-800 hover:text-pitch-700'
-                }" title="Tap to make ${escapeHtml(player)} next">
-                  ${escapeHtml(player)}
-                </button>
-                ${isNext ? '<span class="ml-2 inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-pitch-600 text-white align-middle">Next</span>' : ''}
-              </div>
-            </div>
-
-            <div class="flex items-center gap-1 shrink-0">
-              <button type="button" class="move-up-btn p-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-200/70 disabled:opacity-30 cursor-pointer" ${idx === 0 ? 'disabled' : ''} title="Move up">▲</button>
-              <button type="button" class="move-down-btn p-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-200/70 disabled:opacity-30 cursor-pointer" ${idx === players.length - 1 ? 'disabled' : ''} title="Move down">▼</button>
-              <button type="button" class="edit-player-btn px-2 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200/70 cursor-pointer" title="Edit name">Edit</button>
-              <button type="button" class="del-player-btn px-2 py-1 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer" title="Remove">✕</button>
-            </div>
-          `;
-
-          li.querySelector('.set-next-btn').addEventListener('click', () => setPlayerAsNext(idx));
-          li.querySelector('.move-up-btn').addEventListener('click', () => movePlayer(idx, -1));
-          li.querySelector('.move-down-btn').addEventListener('click', () => movePlayer(idx, 1));
-          li.querySelector('.edit-player-btn').addEventListener('click', () => editPlayerName(idx));
-          li.querySelector('.del-player-btn').addEventListener('click', () => removePlayer(idx));
-
-          listEl.appendChild(li);
-        });
-
-        // Render history log
-        const histEl = document.getElementById('ballHistoryList');
-        if (state.rotation.history.length === 0) {
-          histEl.innerHTML = `
-            <div class="text-center py-10 text-slate-400 text-sm">
-              No ball duty records yet. Tap <strong>Done</strong> when a player brings the ball.
-            </div>
-          `;
-        } else {
-          histEl.innerHTML = state.rotation.history
-            .map((entry, i) => `
-              <div class="rounded-2xl p-3 border border-slate-200/80 bg-slate-50/70 flex items-center justify-between gap-3">
-                <div class="min-w-0">
-                  <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold text-pitch-700">#${state.rotation.history.length - i}</span>
-                    <span class="font-extrabold text-sm text-slate-900 capitalize truncate">${escapeHtml(entry.player)}</span>
-                  </div>
-                  <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(entry.note || 'Ball brought')}</p>
-                </div>
-                <span class="text-[11px] font-medium text-slate-500 shrink-0 text-right">
-                  ${escapeHtml(formatDateTime(entry.completedAt))}
-                </span>
-              </div>
-            `)
-            .join('');
-        }
-      }
-
-      // =====================================================================
-      // LIVE CRICKET SCORING ACTIONS
-      // =====================================================================
-      function ensureBatterEntry(match, name) {
-        if (!match.batterStats[name]) {
-          match.batterStats[name] = { runs: 0, balls: 0 };
-        }
-      }
-
-      function ensureBowlerEntry(match, name) {
-        if (!match.bowlerStats[name]) {
-          match.bowlerStats[name] = { legalBalls: 0, runsConceded: 0, wickets: 0 };
-        }
-      }
-
-      function pushMatchUndoSnapshot() {
-        const snap = JSON.stringify(state.currentMatch);
-        state.matchUndoStack.push(snap);
-        if (state.matchUndoStack.length > 50) {
-          state.matchUndoStack.shift();
-        }
-      }
-
-      function recordRunBall(runs) {
-        const m = state.currentMatch;
-        pushMatchUndoSnapshot();
-
-        ensureBatterEntry(m, m.striker);
-        ensureBowlerEntry(m, m.bowler);
-
-        m.runs += runs;
-        m.legalBalls += 1;
-        m.batterStats[m.striker].runs += runs;
-        m.batterStats[m.striker].balls += 1;
-        m.bowlerStats[m.bowler].legalBalls += 1;
-        m.bowlerStats[m.bowler].runsConceded += runs;
-
-        const overLabel = formatOvers(m.legalBalls, m.manualOversOffset);
-        const pillText = runs === 0 ? '•' : String(runs);
-
-        m.ballLog.push({
-          id: 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-          overLabel,
-          isLegal: true,
-          pillText,
-          pillType: runs === 6 ? 'six' : runs === 4 ? 'four' : runs === 0 ? 'dot' : 'run',
-          description: `${m.striker} to ${m.bowler}: ${runs === 0 ? 'Dot ball (0)' : runs + (runs === 1 ? ' run' : ' runs')}`,
-          timestamp: new Date().toISOString()
-        });
-
-        // Auto-rotate strike on odd runs (1, 3, 5)
-        let rotatedReason = '';
-        if (runs % 2 === 1) {
-          swapStrikeNames();
-          rotatedReason = ' (strike rotated)';
-        }
-
-        // Auto-rotate strike at end of over (6 legal balls)
-        if (m.legalBalls % 6 === 0) {
-          swapStrikeNames();
-          rotatedReason = ' • Over complete! Strike rotated';
-        }
-
-        saveState();
-        renderScoring();
-        showToast(`${runs === 0 ? 'Dot ball' : runs + ' run(s)'}${rotatedReason}`);
-      }
-
-      function recordWide() {
-        const m = state.currentMatch;
-        pushMatchUndoSnapshot();
-        ensureBowlerEntry(m, m.bowler);
-
-        // Wide adds 1 run, 1 extra, does NOT count as a legal ball
-        m.runs += 1;
-        m.extras += 1;
-        m.bowlerStats[m.bowler].runsConceded += 1;
-
-        m.ballLog.push({
-          id: 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-          overLabel: formatOvers(m.legalBalls, m.manualOversOffset),
-          isLegal: false,
-          pillText: 'WD',
-          pillType: 'extra',
-          description: `Wide ball by ${m.bowler} (+1 extra, re-bowl)`,
-          timestamp: new Date().toISOString()
-        });
-
-        saveState();
-        renderScoring();
-        showToast('Wide (+1) added. Ball does not count.');
-      }
-
-      function recordNoBall() {
-        const m = state.currentMatch;
-        pushMatchUndoSnapshot();
-        ensureBowlerEntry(m, m.bowler);
-
-        // No ball adds 1 run, 1 extra, does NOT count as a legal ball
-        m.runs += 1;
-        m.extras += 1;
-        m.bowlerStats[m.bowler].runsConceded += 1;
-
-        m.ballLog.push({
-          id: 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-          overLabel: formatOvers(m.legalBalls, m.manualOversOffset),
-          isLegal: false,
-          pillText: 'NB',
-          pillType: 'extra',
-          description: `No Ball by ${m.bowler} (+1 extra, re-bowl)`,
-          timestamp: new Date().toISOString()
-        });
-
-        saveState();
-        renderScoring();
-        showToast('No Ball (+1) added. Ball does not count.');
-      }
-
-      function recordWicket() {
-        const m = state.currentMatch;
-        pushMatchUndoSnapshot();
-        ensureBatterEntry(m, m.striker);
-        ensureBowlerEntry(m, m.bowler);
-
-        m.wickets += 1;
-        m.legalBalls += 1;
-        m.batterStats[m.striker].balls += 1;
-        m.bowlerStats[m.bowler].legalBalls += 1;
-        m.bowlerStats[m.bowler].wickets += 1;
-
-        const outBatter = m.striker;
-        m.ballLog.push({
-          id: 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-          overLabel: formatOvers(m.legalBalls, m.manualOversOffset),
-          isLegal: true,
-          pillText: 'W',
-          pillType: 'wicket',
-          description: `WICKET! ${outBatter} OUT (Bowler: ${m.bowler})`,
-          timestamp: new Date().toISOString()
-        });
-
-        let extraMsg = '';
-        if (m.legalBalls % 6 === 0) {
-          swapStrikeNames();
-          extraMsg = ' • Over complete (strike rotated)';
-        }
-
-        saveState();
-        renderScoring();
-        showToast(`WICKET! ${outBatter} is OUT.${extraMsg}`, 'warn');
-      }
-
-      function swapStrikeNames() {
-        const m = state.currentMatch;
-        const temp = m.striker;
-        m.striker = m.nonStriker;
-        m.nonStriker = temp;
-      }
-
-      function manualRotateStrike() {
-        pushMatchUndoSnapshot();
-        swapStrikeNames();
-        saveState();
-        renderScoring();
-        showToast(`Strike rotated: ${state.currentMatch.striker} is now on strike.`);
-      }
-
-      function manualNextOver() {
-        const m = state.currentMatch;
-        pushMatchUndoSnapshot();
-        if (m.legalBalls % 6 !== 0) {
-          // Jump legal balls to next full over boundary
-          const remainder = m.legalBalls % 6;
-          m.legalBalls += (6 - remainder);
-        } else {
-          m.manualOversOffset += 1;
-        }
-        swapStrikeNames();
-        saveState();
-        renderScoring();
-        showToast(`Moved to over ${formatOvers(m.legalBalls, m.manualOversOffset)} & rotated strike.`);
-      }
-
-      function undoLastBall() {
-        const snapStr = state.matchUndoStack.pop();
-        if (!snapStr) {
-          showToast('No ball to undo in current match.', 'warn');
-          return;
-        }
-        state.currentMatch = normalizeMatch(JSON.parse(snapStr));
-        saveState();
-        renderScoring();
-        showToast('Undid last ball entry.');
-      }
-
-      function saveCurrentMatchRecord() {
-        const m = state.currentMatch;
-        const record = {
-          id: 'rec_' + Date.now(),
-          title: m.title || 'Untitled Match',
-          savedAt: new Date().toISOString(),
-          runs: m.runs,
-          wickets: m.wickets,
-          extras: m.extras,
-          overs: formatOvers(m.legalBalls, m.manualOversOffset),
-          crr: computeCRR(m.runs, m.legalBalls, m.manualOversOffset),
-          striker: m.striker,
-          nonStriker: m.nonStriker,
-          bowler: m.bowler,
-          ballCount: m.ballLog.length,
-          ballLog: [...m.ballLog]
-        };
-
-        state.savedMatches.unshift(record);
-        saveState();
-        renderScoring();
-        showToast(`Saved "${record.title}" (${record.runs}/${record.wickets} in ${record.overs} ov).`);
-      }
-
-      function startNewMatch() {
-        // Automatically archive current match if any balls/runs were logged
-        if (state.currentMatch.ballLog.length > 0 || state.currentMatch.runs > 0) {
-          saveCurrentMatchRecord();
-        }
-        const nextNum = state.savedMatches.length + 1;
-        state.currentMatch = createInitialMatch(nextNum);
-        state.matchUndoStack = [];
-        saveState();
-        renderScoring();
-        showToast(`Started ${state.currentMatch.title}!`);
-      }
-
-      function deleteSavedMatch(id) {
-        state.savedMatches = state.savedMatches.filter((item) => item.id !== id);
-        saveState();
-        renderScoring();
-        showToast('Removed saved match record.');
-      }
-
-      function clearAllSavedMatches() {
-        state.savedMatches = [];
-        saveState();
-        renderScoring();
-        showToast('Cleared all saved match records.');
-      }
-
-      function renderScoring() {
-        const m = state.currentMatch;
-        const oversStr = formatOvers(m.legalBalls, m.manualOversOffset);
-        const crrStr = computeCRR(m.runs, m.legalBalls, m.manualOversOffset);
-
-        document.getElementById('matchTitleInput').value = m.title;
-        document.getElementById('scoreRunsWickets').textContent = `${m.runs} / ${m.wickets}`;
-        document.getElementById('scoreOversText').textContent = `(${oversStr} ov)`;
-        document.getElementById('scoreCRR').textContent = crrStr;
-        document.getElementById('scoreExtras').textContent = String(m.extras);
-
-        // Crease inputs & stats
-        const strikerInput = document.getElementById('strikerNameInput');
-        const nonStrikerInput = document.getElementById('nonStrikerNameInput');
-        const bowlerInput = document.getElementById('bowlerNameInput');
-
-        if (document.activeElement !== strikerInput) strikerInput.value = m.striker;
-        if (document.activeElement !== nonStrikerInput) nonStrikerInput.value = m.nonStriker;
-        if (document.activeElement !== bowlerInput) bowlerInput.value = m.bowler;
-
-        const st = m.batterStats[m.striker] || { runs: 0, balls: 0 };
-        const nst = m.batterStats[m.nonStriker] || { runs: 0, balls: 0 };
-        const bw = m.bowlerStats[m.bowler] || { legalBalls: 0, runsConceded: 0, wickets: 0 };
-
-        document.getElementById('strikerStats').textContent = `${st.runs} (${st.balls}b)`;
-        document.getElementById('nonStrikerStats').textContent = `${nst.runs} (${nst.balls}b)`;
-        document.getElementById('bowlerStats').textContent = `${formatOvers(bw.legalBalls)} ov • ${bw.wickets}W`;
-
-        // Current over pills: show balls since last completed over boundary
-        const pillsContainer = document.getElementById('currentOverPills');
-        const ballsInCurrentOverCount = m.legalBalls % 6;
-        // Walk backwards from end of ballLog until we collect `ballsInCurrentOverCount` legal balls (plus any preceding extras)
-        const thisOverBalls = [];
-        let legalCollected = 0;
-        for (let i = m.ballLog.length - 1; i >= 0; i--) {
-          const item = m.ballLog[i];
-          if (item.isLegal && legalCollected >= ballsInCurrentOverCount && ballsInCurrentOverCount > 0) {
-            break;
-          }
-          if (ballsInCurrentOverCount === 0 && item.isLegal) {
-            break;
-          }
-          thisOverBalls.unshift(item);
-          if (item.isLegal) legalCollected++;
-        }
-
-        if (thisOverBalls.length === 0) {
-          pillsContainer.innerHTML = '<span class="text-xs text-pitch-100/55 italic">Fresh over — tap a run or extra below</span>';
-        } else {
-          pillsContainer.innerHTML = thisOverBalls
-            .map((b) => {
-              let cls = 'bg-white/15 text-white border-white/25';
-              if (b.pillType === 'four') cls = 'bg-emerald-400 text-pitch-950 border-emerald-300 font-extrabold';
-              else if (b.pillType === 'six') cls = 'bg-purple-400 text-purple-950 border-purple-300 font-extrabold';
-              else if (b.pillType === 'wicket') cls = 'bg-rose-500 text-white border-rose-400 font-extrabold';
-              else if (b.pillType === 'extra') cls = 'bg-amber-300 text-amber-950 border-amber-200 font-extrabold';
-              return `<span class="w-8 h-8 rounded-full border text-xs font-bold flex items-center justify-center ${cls}">${escapeHtml(b.pillText)}</span>`;
-            })
-            .join('');
-        }
-
-        // Ball-by-ball full log (newest on top for quick glance)
-        const logEl = document.getElementById('ballByBallLog');
-        document.getElementById('totalBallsCountBadge').textContent = `${m.ballLog.length} entries`;
-
-        if (m.ballLog.length === 0) {
-          logEl.innerHTML = `
-            <div class="text-center py-10 text-slate-400 text-sm">
-              No balls recorded yet. Tap <strong>0–6</strong>, <strong>WD</strong>, <strong>NB</strong>, or <strong>OUT</strong> above.
-            </div>
-          `;
-        } else {
-          logEl.innerHTML = [...m.ballLog]
-            .reverse()
-            .map((entry, idx) => {
-              const num = m.ballLog.length - idx;
-              return `
-                <div class="rounded-2xl px-3.5 py-2.5 border border-slate-200/80 bg-slate-50/70 flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="px-2 py-0.5 rounded-lg bg-slate-200/80 text-slate-800 text-xs font-extrabold shrink-0">
-                      Ov ${escapeHtml(entry.overLabel)}
-                    </span>
-                    <span class="text-xs sm:text-sm font-semibold text-slate-800 truncate">
-                      ${escapeHtml(entry.description)}
-                    </span>
-                  </div>
-                  <span class="text-[11px] font-bold text-slate-400 shrink-0">#${num}</span>
-                </div>
-              `;
-            })
-            .join('');
-        }
-
-        // Saved matches list
-        const savedEl = document.getElementById('savedMatchesList');
-        if (state.savedMatches.length === 0) {
-          savedEl.innerHTML = `
-            <div class="text-center py-10 text-slate-400 text-sm">
-              No saved matches yet. Tap <strong>Save Match Record</strong> anytime.
-            </div>
-          `;
-        } else {
-          savedEl.innerHTML = state.savedMatches
-            .map((rec) => `
-              <div class="rounded-2xl p-3.5 border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3">
-                <div class="min-w-0">
-                  <div class="font-extrabold text-sm text-slate-900 truncate">${escapeHtml(rec.title)}</div>
-                  <div class="text-xs font-bold text-pitch-700 mt-0.5">
-                    ${rec.runs}/${rec.wickets} (${escapeHtml(rec.overs)} ov) • CRR ${escapeHtml(rec.crr)} • Ext ${rec.extras}
-                  </div>
-                  <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(formatDateTime(rec.savedAt))}</div>
-                </div>
-                <button
-                  type="button"
-                  data-rec-id="${escapeHtml(rec.id)}"
-                  class="del-saved-match px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-100 cursor-pointer shrink-0"
-                >
-                  Delete
-                </button>
-              </div>
-            `)
-            .join('');
-
-          savedEl.querySelectorAll('.del-saved-match').forEach((btn) => {
-            btn.addEventListener('click', () => deleteSavedMatch(btn.getAttribute('data-rec-id')));
-          });
-        }
-      }
-
-      // =====================================================================
-      // BACKUP & EXPORT (JSON + CSV)
-      // =====================================================================
-      function openBackupModal() {
-        const modal = document.getElementById('backupModal');
-        document.getElementById('jsonBackupTextarea').value = JSON.stringify(state, null, 2);
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-
-      function closeBackupModal() {
-        const modal = document.getElementById('backupModal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-
-      function downloadFile(filename, content, mimeType) {
-        const blob = new Blob([content], { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      }
-
-      function exportJSONBackup() {
-        const stamp = new Date().toISOString().slice(0, 10);
-        downloadFile(`cricket-ball-bari-backup-${stamp}.json`, JSON.stringify(state, null, 2), 'application/json');
-        showToast('JSON backup downloaded.');
-      }
-
-      function exportCSVReport() {
-        const lines = [];
-        lines.push('SECTION,FIELD_1,FIELD_2,FIELD_3,FIELD_4');
-
-        // Rotation queue
-        state.rotation.players.forEach((p, i) => {
-          const isNext = i === getNormalizedNextIndex() ? 'NEXT' : 'QUEUED';
-          lines.push(`ROTATION_ORDER,#${i + 1},${csvEscape(p)},${isNext},`);
-        });
-
-        // Ball duty history
-        state.rotation.history.forEach((h) => {
-          lines.push(`BALL_DUTY_LOG,${csvEscape(h.player)},${csvEscape(h.completedAt)},${csvEscape(h.note || '')},`);
-        });
-
-        // Saved matches
-        state.savedMatches.forEach((m) => {
-          lines.push(`SAVED_MATCH,${csvEscape(m.title)},${m.runs}/${m.wickets},${m.overs} ov,CRR ${m.crr}`);
-        });
-
-        // Current match balls
-        state.currentMatch.ballLog.forEach((b, idx) => {
-          lines.push(`CURRENT_MATCH_BALL,#${idx + 1},Over ${csvEscape(b.overLabel)},${csvEscape(b.pillText)},${csvEscape(b.description)}`);
-        });
-
-        const stamp = new Date().toISOString().slice(0, 10);
-        downloadFile(`cricket-record-${stamp}.csv`, lines.join('\n'), 'text/csv;charset=utf-8;');
-        showToast('CSV report downloaded.');
-      }
-
-      function csvEscape(val) {
-        const s = String(val ?? '');
-        return `"${s.replace(/"/g, '""')}"`;
-      }
-
-      function copyJSONFromModal() {
-        const ta = document.getElementById('jsonBackupTextarea');
-        ta.select();
-        ta.setSelectionRange(0, ta.value.length);
-        try {
-          document.execCommand('copy');
-          showToast('JSON copied to clipboard.');
-        } catch {
-          showToast('Select and copy manually if needed.', 'warn');
-        }
-      }
-
-      function restoreFromJSONString(rawJson) {
-        try {
-          const parsed = JSON.parse(rawJson);
-          if (!parsed || typeof parsed !== 'object') {
-            throw new Error('Invalid JSON structure');
-          }
-          const base = createDefaultState();
-          state = {
-            activeTab: parsed.activeTab === 'scoring' ? 'scoring' : 'ballDuty',
-            rotation: {
-              players: Array.isArray(parsed.rotation?.players) && parsed.rotation.players.length > 0
-                ? parsed.rotation.players
-                : base.rotation.players,
-              nextIndex: typeof parsed.rotation?.nextIndex === 'number' ? parsed.rotation.nextIndex : 1,
-              lastCompletedPlayer: parsed.rotation?.lastCompletedPlayer ?? 'rizwan',
-              history: Array.isArray(parsed.rotation?.history) ? parsed.rotation.history : [],
-              undoStack: Array.isArray(parsed.rotation?.undoStack) ? parsed.rotation.undoStack : []
-            },
-            currentMatch: parsed.currentMatch ? normalizeMatch(parsed.currentMatch) : base.currentMatch,
-            matchUndoStack: Array.isArray(parsed.matchUndoStack) ? parsed.matchUndoStack : [],
-            savedMatches: Array.isArray(parsed.savedMatches) ? parsed.savedMatches : []
-          };
-          saveState();
-          renderAll();
-          setActiveTab(state.activeTab);
-          closeBackupModal();
-          showToast('Data restored successfully!');
-        } catch (err) {
-          showToast('Invalid JSON format. Could not restore.', 'error');
-        }
-      }
-
-      function escapeHtml(str) {
-        return String(str ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
-
-      function renderAll() {
-        renderBallDuty();
-        renderScoring();
-      }
-
-      // =====================================================================
-      // EVENT LISTENERS WIRING
-      // =====================================================================
-      document.getElementById('tabBallDuty').addEventListener('click', () => setActiveTab('ballDuty'));
-      document.getElementById('tabScoring').addEventListener('click', () => setActiveTab('scoring'));
-      document.getElementById('toastClose').addEventListener('click', () => {
-        document.getElementById('toastBanner').classList.add('hidden');
+    }, () => {
+      setStatus("Offline Mode (Local Saved)", false);
+    });
+  }
+
+  window.addRun = function(r) {
+    const prev = JSON.parse(JSON.stringify(state));
+    delete prev.history;
+    const next = {
+      ...state,
+      runs: state.runs + r,
+      legalBalls: state.legalBalls + 1,
+      turnIndex: (state.turnIndex + 1) % 10,
+      history: [...state.history, { label: `${r}`, prev }]
+    };
+    commitState(next);
+  };
+
+  window.addExtra = function(type) {
+    const prev = JSON.parse(JSON.stringify(state));
+    delete prev.history;
+    const next = {
+      ...state,
+      runs: state.runs + 1,
+      extras: state.extras + 1,
+      history: [...state.history, { label: `${type}+1`, prev }]
+    };
+    commitState(next);
+  };
+
+  window.addWicket = function() {
+    const prev = JSON.parse(JSON.stringify(state));
+    delete prev.history;
+    const next = {
+      ...state,
+      wickets: Math.min(10, state.wickets + 1),
+      legalBalls: state.legalBalls + 1,
+      turnIndex: (state.turnIndex + 1) % 10,
+      history: [...state.history, { label: "W", prev }]
+    };
+    commitState(next);
+  };
+
+  window.rotateTurnManual = function() {
+    const prev = JSON.parse(JSON.stringify(state));
+    delete prev.history;
+    const next = {
+      ...state,
+      turnIndex: (state.turnIndex + 1) % 10,
+      history: [...state.history, { label: "ROT", prev }]
+    };
+    commitState(next);
+  };
+
+  window.undoLast = function() {
+    if (!state.history.length) return;
+    const last = state.history[state.history.length - 1];
+    const next = {
+      ...last.prev,
+      history: state.history.slice(0, -1)
+    };
+    commitState(next);
+  };
+
+  window.resetMatch = function() {
+    const fresh = createFreshState();
+    fresh.players = [...state.players];
+    commitState(fresh);
+  };
+
+  window.updatePlayerName = function(idx, val) {
+    const updatedPlayers = [...state.players];
+    updatedPlayers[idx] = val.trim() || `Player ${idx + 1}`;
+    commitState({
+      ...state,
+      players: updatedPlayers
+    });
+  };
+
+  window.changeRoom = function() {
+    const inputVal = document.getElementById("roomInput").value.trim().replace(/[^a-zA-Z0-9_-]/g, "");
+    if (!inputVal) return;
+    currentRoom = inputVal;
+    localStorage.setItem("cricket_live_room", currentRoom);
+    state = loadLocalState(currentRoom);
+    render();
+    bindRoomListener(currentRoom);
+  };
+
+  function render() {
+    const completedOvers = Math.floor(state.legalBalls / 6);
+    const remBalls = state.legalBalls % 6;
+    document.getElementById("scoreText").textContent = `${state.runs}/${state.wickets}`;
+    document.getElementById("oversText").textContent =
+      `Overs: ${completedOvers}.${remBalls} (${state.legalBalls} balls) • Extras: ${state.extras}`;
+
+    const idx = ((state.turnIndex % 10) + 10) % 10;
+    const nextIdx = (idx + 1) % 10;
+    document.getElementById("currentTurnText").textContent = `#${idx + 1} ${state.players[idx]}`;
+    document.getElementById("nextTurnText").textContent = `Next: #${nextIdx + 1} ${state.players[nextIdx]}`;
+
+    const ballsEl = document.getElementById("recentBalls");
+    ballsEl.innerHTML = "";
+    const recent = state.history.slice(-12);
+    if (!recent.length) {
+      ballsEl.innerHTML = `<span class="meta">No balls bowled yet.</span>`;
+    } else {
+      recent.forEach((item) => {
+        const chip = document.createElement("span");
+        chip.className = "ball-chip" + (item.label === "W" ? " wk" : "");
+        chip.textContent = item.label;
+        ballsEl.appendChild(chip);
       });
+    }
 
-      // Ball Duty events
-      document.getElementById('btnMarkBallDone').addEventListener('click', markCurrentBallTurnDone);
-      document.getElementById('btnUndoBallTurn').addEventListener('click', undoLastBallTurn);
-      document.getElementById('btnResetDefaultRotation').addEventListener('click', resetDefaultRotation);
-      document.getElementById('btnClearBallHistory').addEventListener('click', clearBallHistory);
-      document.getElementById('addPlayerForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const input = document.getElementById('newPlayerInput');
-        addPlayerToRotation(input.value);
-        input.value = '';
-        input.focus();
-      });
+    const listEl = document.getElementById("playersList");
+    listEl.innerHTML = "";
+    state.players.forEach((name, i) => {
+      const box = document.createElement("div");
+      box.className = "player-item" + (i === idx ? " active" : "");
 
-      // Scoring events
-      document.querySelectorAll('.run-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const runVal = Number(btn.getAttribute('data-run'));
-          recordRunBall(runVal);
-        });
-      });
+      const numSpan = document.createElement("span");
+      numSpan.textContent = `${i + 1}.`;
+      numSpan.style.color = "#9fb0c0";
 
-      document.getElementById('btnWide').addEventListener('click', recordWide);
-      document.getElementById('btnNoBall').addEventListener('click', recordNoBall);
-      document.getElementById('btnWicket').addEventListener('click', recordWicket);
-      document.getElementById('btnRotateStrike').addEventListener('click', manualRotateStrike);
-      document.getElementById('btnManualNewOver').addEventListener('click', manualNextOver);
-      document.getElementById('btnUndoBall').addEventListener('click', undoLastBall);
-      document.getElementById('btnSaveMatchRecord').addEventListener('click', saveCurrentMatchRecord);
-      document.getElementById('btnStartNewMatch').addEventListener('click', startNewMatch);
-      document.getElementById('btnClearSavedMatches').addEventListener('click', clearAllSavedMatches);
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = name;
+      input.onchange = (e) => updatePlayerName(i, e.target.value);
 
-      // Crease name updates
-      document.getElementById('matchTitleInput').addEventListener('input', (e) => {
-        state.currentMatch.title = e.target.value;
-        saveState();
-      });
+      box.appendChild(numSpan);
+      box.appendChild(input);
 
-      document.getElementById('strikerNameInput').addEventListener('change', (e) => {
-        const val = e.target.value.trim();
-        if (!val) return;
-        const old = state.currentMatch.striker;
-        if (state.currentMatch.batterStats[old] && !state.currentMatch.batterStats[val]) {
-          state.currentMatch.batterStats[val] = { ...state.currentMatch.batterStats[old] };
-        }
-        state.currentMatch.striker = val;
-        ensureBatterEntry(state.currentMatch, val);
-        saveState();
-        renderScoring();
-      });
+      if (i === idx) {
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = "TURN";
+        box.appendChild(badge);
+      }
+      listEl.appendChild(box);
+    });
+  }
 
-      document.getElementById('nonStrikerNameInput').addEventListener('change', (e) => {
-        const val = e.target.value.trim();
-        if (!val) return;
-        const old = state.currentMatch.nonStriker;
-        if (state.currentMatch.batterStats[old] && !state.currentMatch.batterStats[val]) {
-          state.currentMatch.batterStats[val] = { ...state.currentMatch.batterStats[old] };
-        }
-        state.currentMatch.nonStriker = val;
-        ensureBatterEntry(state.currentMatch, val);
-        saveState();
-        renderScoring();
-      });
-
-      document.getElementById('bowlerNameInput').addEventListener('change', (e) => {
-        const val = e.target.value.trim();
-        if (!val) return;
-        state.currentMatch.bowler = val;
-        ensureBowlerEntry(state.currentMatch, val);
-        saveState();
-        renderScoring();
-      });
-
-      // Backup Modal events
-      document.getElementById('btnOpenBackup').addEventListener('click', openBackupModal);
-      document.getElementById('btnCloseBackup').addEventListener('click', closeBackupModal);
-      document.getElementById('backupModal').addEventListener('click', (e) => {
-        if (e.target.id === 'backupModal') closeBackupModal();
-      });
-      document.getElementById('btnDownloadJSON').addEventListener('click', exportJSONBackup);
-      document.getElementById('btnDownloadCSV').addEventListener('click', exportCSVReport);
-      document.getElementById('btnCopyJSON').addEventListener('click', copyJSONFromModal);
-      document.getElementById('btnRestoreFromTextarea').addEventListener('click', () => {
-        restoreFromJSONString(document.getElementById('jsonBackupTextarea').value);
-      });
-      document.getElementById('fileImportJSON').addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          restoreFromJSONString(String(ev.target?.result || ''));
-        };
-        reader.readAsText(file);
-        e.target.value = '';
-      });
-
-      // Initial render
-      renderAll();
-      setActiveTab(state.activeTab);
-    })();
-  </script>
+  render();
+  bindRoomListener(currentRoom);
+</script>
 </body>
 </html>
