@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Cricket Scoring & 10-Player Ball Rotation (Live)</title>
+<title>Cricket Scoring, Rotation & Ball Fetchers (Live)</title>
 <style>
   :root {
     --bg: #0b1218;
@@ -26,7 +26,7 @@
     padding: 14px;
   }
   .container {
-    max-width: 720px;
+    max-width: 760px;
     margin: 0 auto;
   }
   .topbar {
@@ -57,9 +57,9 @@
   }
   .scoreboard {
     display: grid;
-    grid-template-columns: 1.2fr 1fr;
-    gap: 12px;
-    align-items: center;
+    grid-template-columns: 1.15fr 1fr 1fr;
+    gap: 10px;
+    align-items: stretch;
   }
   .score-big {
     font-size: 2.2rem;
@@ -68,7 +68,7 @@
   }
   .meta {
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     margin-top: 4px;
   }
   .turn-box {
@@ -78,16 +78,19 @@
     padding: 10px 12px;
   }
   .turn-label {
-    font-size: 0.78rem;
+    font-size: 0.74rem;
     color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
   .turn-player {
-    font-size: 1.2rem;
+    font-size: 1.12rem;
     font-weight: 700;
     color: #4ade80;
     margin-top: 2px;
+  }
+  .turn-player.fetcher {
+    color: #38bdf8;
   }
   .balls-row {
     display: flex;
@@ -121,7 +124,7 @@
     color: var(--text);
     padding: 11px 8px;
     border-radius: 10px;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
@@ -143,10 +146,23 @@
     border-color: var(--danger);
     color: #fca5a5;
   }
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
   .section-title {
     font-size: 0.95rem;
     font-weight: 700;
-    margin: 0 0 8px 0;
+    margin: 0;
+  }
+  .small-btn {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    border-radius: 8px;
   }
   .players-grid {
     display: grid;
@@ -168,6 +184,10 @@
     border-color: #4ade80;
     box-shadow: inset 0 0 0 1px #4ade80;
   }
+  .player-item.fetcher-active {
+    border-color: #38bdf8;
+    box-shadow: inset 0 0 0 1px #38bdf8;
+  }
   .player-item input {
     width: 100%;
     background: transparent;
@@ -185,11 +205,9 @@
     color: #86efac;
     white-space: nowrap;
   }
-  .actions-row {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-top: 10px;
+  .badge.fetcher {
+    background: rgba(56, 189, 248, 0.18);
+    color: #7dd3fc;
   }
   .room-row {
     display: flex;
@@ -207,8 +225,10 @@
     flex: 1;
     min-width: 150px;
   }
-  @media (max-width: 540px) {
+  @media (max-width: 680px) {
     .scoreboard { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 540px) {
     .btn-grid { grid-template-columns: repeat(3, 1fr); }
     .players-grid { grid-template-columns: 1fr; }
   }
@@ -217,7 +237,7 @@
 <body>
 <div class="container">
   <div class="topbar">
-    <h1>Cricket Scoring & 10-Player Rotation</h1>
+    <h1>Cricket Scoring, Rotation &amp; Ball Fetchers</h1>
     <div id="syncStatus" class="status-pill">Connecting live sync...</div>
   </div>
 
@@ -231,6 +251,11 @@
         <div class="turn-label">Current Ball Turn (1–10)</div>
         <div id="currentTurnText" class="turn-player">#1 Player 1</div>
         <div id="nextTurnText" class="meta">Next: #2 Player 2</div>
+      </div>
+      <div class="turn-box">
+        <div class="turn-label">Ball Carrier / Fetcher</div>
+        <div id="currentFetcherText" class="turn-player fetcher">#1 Fetcher 1</div>
+        <div id="nextFetcherText" class="meta">Next: #2 Fetcher 2</div>
       </div>
     </div>
     <div id="recentBalls" class="balls-row"></div>
@@ -249,14 +274,28 @@
       <button class="warn" onclick="addExtra('NB')">No Ball (+1)</button>
       <button class="danger" onclick="addWicket()">Wicket (Out)</button>
       <button onclick="rotateTurnManual()">Next Turn</button>
+      <button onclick="rotateFetcherManual()">Next Ball Fetcher</button>
       <button onclick="undoLast()">Undo Last</button>
-      <button class="danger" onclick="resetMatch()">Reset Match</button>
+      <button class="danger" onclick="resetMatch()" style="grid-column: span 4;">Reset Match</button>
     </div>
   </div>
 
   <div class="card">
-    <div class="section-title">10-Player Fixed Rotation Sequence</div>
+    <div class="section-head">
+      <div class="section-title">10-Player Fixed Rotation Sequence</div>
+    </div>
     <div id="playersList" class="players-grid"></div>
+  </div>
+
+  <div class="card">
+    <div class="section-head">
+      <div class="section-title">Ball Fetchers / Ball Carriers List</div>
+      <div>
+        <button class="small-btn" onclick="rotateFetcherManual()">Next Fetcher</button>
+        <button class="small-btn" onclick="addFetcher()">+ Add Fetcher</button>
+      </div>
+    </div>
+    <div id="fetchersList" class="players-grid"></div>
   </div>
 
   <div class="card">
@@ -294,6 +333,10 @@
     "Player 6", "Player 7", "Player 8", "Player 9", "Player 10"
   ];
 
+  const DEFAULT_FETCHERS = [
+    "Fetcher 1", "Fetcher 2", "Fetcher 3", "Fetcher 4"
+  ];
+
   function createFreshState() {
     return {
       runs: 0,
@@ -301,7 +344,9 @@
       extras: 0,
       legalBalls: 0,
       turnIndex: 0,
+      fetcherIndex: 0,
       players: [...DEFAULT_PLAYERS],
+      fetchers: [...DEFAULT_FETCHERS],
       history: [],
       updatedAt: Date.now()
     };
@@ -318,19 +363,30 @@
     return `cricket_local_state_${room}`;
   }
 
+  function normalizeState(rawObj) {
+    const fresh = createFreshState();
+    const players = Array.isArray(rawObj?.players) && rawObj.players.length === 10
+      ? rawObj.players
+      : [...DEFAULT_PLAYERS];
+    const fetchers = Array.isArray(rawObj?.fetchers) && rawObj.fetchers.length > 0
+      ? rawObj.fetchers
+      : [...DEFAULT_FETCHERS];
+
+    return {
+      ...fresh,
+      ...rawObj,
+      players,
+      fetchers,
+      fetcherIndex: ((Number(rawObj?.fetcherIndex) || 0) % fetchers.length + fetchers.length) % fetchers.length,
+      history: Array.isArray(rawObj?.history) ? rawObj.history : []
+    };
+  }
+
   function loadLocalState(room) {
     try {
       const raw = localStorage.getItem(localKey(room));
       if (!raw) return createFreshState();
-      const parsed = JSON.parse(raw);
-      return {
-        ...createFreshState(),
-        ...parsed,
-        players: Array.isArray(parsed.players) && parsed.players.length === 10
-          ? parsed.players
-          : [...DEFAULT_PLAYERS],
-        history: Array.isArray(parsed.history) ? parsed.history : []
-      };
+      return normalizeState(JSON.parse(raw));
     } catch {
       return createFreshState();
     }
@@ -350,7 +406,7 @@
 
   async function commitState(nextState) {
     state = {
-      ...nextState,
+      ...normalizeState(nextState),
       updatedAt: Date.now()
     };
     saveLocalState(currentRoom, state);
@@ -370,15 +426,7 @@
 
     unsubscribe = onValue(dbRef, (snapshot) => {
       if (snapshot.exists()) {
-        const remote = snapshot.val();
-        state = {
-          ...createFreshState(),
-          ...remote,
-          players: Array.isArray(remote.players) && remote.players.length === 10
-            ? remote.players
-            : [...DEFAULT_PLAYERS],
-          history: Array.isArray(remote.history) ? remote.history : []
-        };
+        state = normalizeState(snapshot.val());
         saveLocalState(room, state);
         render();
         setStatus(`Live Synced (${room})`, true);
@@ -399,6 +447,7 @@
       runs: state.runs + r,
       legalBalls: state.legalBalls + 1,
       turnIndex: (state.turnIndex + 1) % 10,
+      fetcherIndex: (state.fetcherIndex + 1) % state.fetchers.length,
       history: [...state.history, { label: `${r}`, prev }]
     };
     commitState(next);
@@ -424,6 +473,7 @@
       wickets: Math.min(10, state.wickets + 1),
       legalBalls: state.legalBalls + 1,
       turnIndex: (state.turnIndex + 1) % 10,
+      fetcherIndex: (state.fetcherIndex + 1) % state.fetchers.length,
       history: [...state.history, { label: "W", prev }]
     };
     commitState(next);
@@ -440,6 +490,25 @@
     commitState(next);
   };
 
+  window.rotateFetcherManual = function() {
+    const prev = JSON.parse(JSON.stringify(state));
+    delete prev.history;
+    const next = {
+      ...state,
+      fetcherIndex: (state.fetcherIndex + 1) % state.fetchers.length,
+      history: [...state.history, { label: "BALL", prev }]
+    };
+    commitState(next);
+  };
+
+  window.addFetcher = function() {
+    const nextNum = state.fetchers.length + 1;
+    commitState({
+      ...state,
+      fetchers: [...state.fetchers, `Fetcher ${nextNum}`]
+    });
+  };
+
   window.undoLast = function() {
     if (!state.history.length) return;
     const last = state.history[state.history.length - 1];
@@ -453,6 +522,7 @@
   window.resetMatch = function() {
     const fresh = createFreshState();
     fresh.players = [...state.players];
+    fresh.fetchers = [...state.fetchers];
     commitState(fresh);
   };
 
@@ -462,6 +532,15 @@
     commitState({
       ...state,
       players: updatedPlayers
+    });
+  };
+
+  window.updateFetcherName = function(idx, val) {
+    const updatedFetchers = [...state.fetchers];
+    updatedFetchers[idx] = val.trim() || `Fetcher ${idx + 1}`;
+    commitState({
+      ...state,
+      fetchers: updatedFetchers
     });
   };
 
@@ -486,6 +565,12 @@
     const nextIdx = (idx + 1) % 10;
     document.getElementById("currentTurnText").textContent = `#${idx + 1} ${state.players[idx]}`;
     document.getElementById("nextTurnText").textContent = `Next: #${nextIdx + 1} ${state.players[nextIdx]}`;
+
+    const fLen = state.fetchers.length || 1;
+    const fIdx = ((state.fetcherIndex % fLen) + fLen) % fLen;
+    const nextFIdx = (fIdx + 1) % fLen;
+    document.getElementById("currentFetcherText").textContent = `#${fIdx + 1} ${state.fetchers[fIdx]}`;
+    document.getElementById("nextFetcherText").textContent = `Next: #${nextFIdx + 1} ${state.fetchers[nextFIdx]}`;
 
     const ballsEl = document.getElementById("recentBalls");
     ballsEl.innerHTML = "";
@@ -526,6 +611,33 @@
         box.appendChild(badge);
       }
       listEl.appendChild(box);
+    });
+
+    const fetchersEl = document.getElementById("fetchersList");
+    fetchersEl.innerHTML = "";
+    state.fetchers.forEach((name, i) => {
+      const box = document.createElement("div");
+      box.className = "player-item" + (i === fIdx ? " fetcher-active" : "");
+
+      const numSpan = document.createElement("span");
+      numSpan.textContent = `${i + 1}.`;
+      numSpan.style.color = "#9fb0c0";
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = name;
+      input.onchange = (e) => updateFetcherName(i, e.target.value);
+
+      box.appendChild(numSpan);
+      box.appendChild(input);
+
+      if (i === fIdx) {
+        const badge = document.createElement("span");
+        badge.className = "badge fetcher";
+        badge.textContent = "FETCHING";
+        box.appendChild(badge);
+      }
+      fetchersEl.appendChild(box);
     });
   }
 
